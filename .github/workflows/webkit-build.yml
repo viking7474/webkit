@@ -23,6 +23,7 @@ on:
         options:
           - macos-15-intel
           - macos-15
+          - macos-26
           - macos-15-large
       binaries:
         description: Upload unsigned build products for one day
@@ -32,7 +33,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: webkit-ios-${{ inputs.mode == 'sources' && 'sources' || 'lab' }}
+  group: webkit-ios-${{ inputs.mode == 'sources' && 'sources' || inputs.mode == 'hosted-smoke' && inputs.macos || 'lab' }}
   cancel-in-progress: false
 defaults:
   run:
@@ -58,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$IMAGE" in
-            macos-15-intel|macos-15|macos-15-large) echo "image=$IMAGE" >> "$GITHUB_OUTPUT" ;;
+            macos-15-intel|macos-15|macos-26|macos-15-large) echo "image=$IMAGE" >> "$GITHUB_OUTPUT" ;;
             *) exit 2 ;;
           esac
           case "$MODE" in
@@ -84,7 +85,6 @@ jobs:
     runs-on: ${{ needs.verify.outputs.image }}
     timeout-minutes: ${{ inputs.mode == 'hosted-smoke' && 15 || 355 }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       MODE: ${{ inputs.mode }}
       IMAGE: ${{ needs.verify.outputs.image }}
       BINARIES: ${{ inputs.binaries }}

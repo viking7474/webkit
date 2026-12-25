@@ -25,7 +25,13 @@ PRESETS = {
     "upstream17": ("target", "17.0"),
     "probe17": ("target", "16.5"),
 }
-JOBS = {"macos-15-intel": 4, "macos-15": 2, "macos-15-large": 8}
+# Xcode release, iPhoneOS SDK, parallel compile jobs.
+RUNNERS = {
+    "macos-15-intel": ("16.4", "18.5", 4),
+    "macos-15": ("16.4", "18.5", 2),
+    "macos-15-large": ("16.4", "18.5", 8),
+    "macos-26": ("26.6", "26.5", 2),
+}
 SCHEMES = "WebKit.xcworkspace/xcshareddata/xcschemes"
 ORIGINAL = SCHEMES + "/Everything up to WebKit + Tools.xcscheme"
 SCHEME = "HostedWebKit"
@@ -253,10 +259,13 @@ def main(mode):
     report = root / "report"
     report.mkdir()
     image = env["IMAGE"]
+    xcode, sdk, jobs = RUNNERS[image]
+    env["DEVELOPER_DIR"] = f"/Applications/Xcode_{xcode}.app/Contents/Developer"
     meta = {"preset": mode, "runner": image, "image_version": env.get("ImageVersion"),
             "recipe": env.get("GITHUB_SHA"), "run": env.get("GITHUB_RUN_ID"),
             "attempt": env.get("GITHUB_RUN_ATTEMPT"), "device": "NOT_RUN",
-            "minos": minimum, "platform": "iphoneos", "arch": "arm64", "status": "FAILED"}
+            "minos": minimum, "platform": "iphoneos", "arch": "arm64", "status": "RUNNING",
+            "phase": "preflight", "expected_xcode": xcode, "expected_sdk": sdk}
     try:
         meta.update(host=output("uname", "-m"), macOS=output("sw_vers", "-productVersion"),
                     xcode=output("xcodebuild", "-version"),
@@ -264,16 +273,16 @@ def main(mode):
                     sdk_build=output("xcrun", "--sdk", "iphoneos", "--show-sdk-build-version"),
                     free_mib=shutil.disk_usage(root).free // MIB)
         print(json.dumps(meta, indent=2))
-        require(meta["xcode"].splitlines()[0] == "Xcode 16.4" and meta["sdk"] == "18.5",
+        require(meta["xcode"].splitlines()[0] == "Xcode " + xcode and meta["sdk"] == sdk,
                 "Recheck the selected GitHub image, Xcode and SDK")
         if mode == "hosted-smoke":
             smoke(root, report, minimum)
-            meta["status"] = "SYSTEM_SDK_LINKED"
+            meta.update(status="SYSTEM_SDK_LINKED", phase="done")
             return
         jsc_only = mode == "jsc17"
         pin = PINS[name]
         src = root / "WebKit"
-        meta.update(source=pin, jobs=JOBS[image], phase="checkout")
+        meta.update(source=pin, jobs=jobs, phase="checkout")
         print("Sparse checkout", pin["tag"], pin["commit"])
         checkout(src, pin)
         meta["after_checkout_mib"] = shutil.disk_usage(root).free // MIB
@@ -281,12 +290,12 @@ def main(mode):
         (src / SCHEMES / (SCHEME + ".xcscheme")).write_bytes(scheme)
         meta.update(targets=selected, phase="xcodebuild")
         os.environ["WEBKIT_OUTPUTDIR"] = str(root / "products")
-        compile_webkit(xcode_command(root, minimum, JOBS[image]), root, report, start)
+        compile_webkit(xcode_command(root, minimum, jobs), root, report, start)
         meta["phase"] = "products"
         meta["archive_sha256"] = collect(root, report, minimum, jsc_only, env.get("BINARIES") == "true")
         meta.update(status="JSC_BUILT" if jsc_only else "FRAMEWORKS_AND_XPC_BUILT", phase="done")
     except Exception as err:
-        meta["error"] = str(err)[:3000]
+        meta.update(status="FAILED", error=str(err)[:3000])
         raise
     finally:
         meta.update(elapsed_s=int(time.monotonic() - start), free_end_mib=shutil.disk_usage(root).free // MIB)
