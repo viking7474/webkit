@@ -50,11 +50,14 @@ Phiên bản nguồn không xác định chuỗi UA hay binary trên máy. [Tệ
 | Thứ tự | `mode` | Nguồn và đích | Điều cần xác nhận |
 | --- | --- | --- | --- |
 | 1 | `sources` | Hai commit, chỉ Ubuntu | `verified.json` phải có 17 tệp qua kiểm tra patch. `schemes.json` phải có nhóm JSC và nhóm engine cho cả hai revision. |
+| 1b | `source-audit` | Hai cây mã trên Ubuntu | [Kiểm tra checkout](ci/audit_checkout.py) lấy tuần tự hai cây mã, xác nhận từng ID target trong project Xcode, kiểm tra patch và so sánh `Source/`. Kết quả nằm trong `audit.json`. |
 | 2 | `hosted-smoke` | SDK hệ thống → iOS 16.5 | Compile/link đoạn Objective-C gọi WKWebView, kiểm tra binary arm64. Chưa biên dịch engine. |
 | 3 | `jsc17` | JSC 17 → iOS 16.5 | Thử bmalloc, WTF và JavaScriptCore. Đo thời gian, đĩa, lỗi compiler trước khi build toàn bộ. |
 | 4 · C | `upstream17` | WebKit 17 → iOS 17.0 | Thử revision 17 với toolchain hiện có, tách lỗi SDK mới khỏi lỗi hạ đích. |
 | 5 · D | `probe17` | WebKit 17 → iOS 16.5 | Giữ cùng SHA, Xcode, runner, flags như C. Đổi duy nhất deployment target. Đây là lượt build chính cho yêu cầu port. |
 | A | `upstream16` | WebKit 16.5 → iOS 16.5 | Đối chứng với cùng SDK mới. Chạy trước khi đánh giá bản B hoặc khi cần phân loại lỗi chung giữa 16 và 17. |
+
+**Khi chờ máy macOS lâu**, có thể chạy trực tiếp `jsc17`. Mỗi lượt build engine tự thực hiện ca `hosted-smoke` trên chính máy vừa được cấp. Nếu thử biên dịch, liên kết hoặc kiểm tra binary thất bại, job ghi `phase=sdk-smoke` rồi dừng trước bước tải mã WebKit. Chỉ khi `sdk_smoke=SYSTEM_SDK_LINKED` mới chuyển sang checkout.
 
 **B và E là đợt phát triển sau.** B sẽ dùng patch Playground đã duyệt trên nền A. E sẽ dùng các patch tương thích iOS 16 đã duyệt trên nền D. Workflow hiện build mã gốc với scheme rút gọn. Không tự mang patch 16 sang 17, không hạ phiên bản Xcode ngoài image được hỗ trợ.
 
@@ -89,6 +92,17 @@ Nếu mọi cấu hình hosted khả dụng đều hết tài nguyên, ghi lại
 4. Lưu kết quả từng tiến trình. Chỉ xét G1 khi xác nhận được nguồn gốc bộ framework thực sự nạp và có đường khôi phục. Các script đóng gói, đẩy tệp sang thiết bị hay thay đổi trình nạp nằm ngoài workflow.
 
 ## 5. P2 · Xử lý chênh lệch 16.5 → 17.0
+
+[Lượt kiểm kê đầu tiên trên GitHub](https://github.com/viking7474/webkit/actions/runs/51744181148) chạy trên Linux trong 1 phút 47 giây. Checkout 16.5 mất 47,51 giây, chiếm 932,2 MiB. Checkout 17.0 mất 50,21 giây, chiếm 1.120,3 MiB. Kích thước đo bằng `du -sk` gồm cả `.git`, chưa có tệp sinh ra bởi Xcode. ID của các target trong hai scheme rút gọn đều có trong các project của hai revision.
+
+| Phạm vi | Thêm | Thay đổi | Xóa |
+| --- | ---: | ---: | ---: |
+| JavaScriptCore | 52 | 1.008 | 32 |
+| WebCore | 639 | 4.848 | 397 |
+| WebKit | 196 | 2.140 | 73 |
+| Toàn bộ `Source/`, gồm thư viện phụ thuộc | 7.130 | 13.076 | 1.634 |
+
+Cách đếm dùng đường dẫn và metadata Git ở hai commit. Đổi tên được tính như một lần xóa và một lần thêm. Những con số này mô tả phạm vi thay đổi mã nguồn. Số lỗi cần sửa phụ thuộc vào kết quả biên dịch và kiểm thử.
 
 **Không áp toàn bộ patch 16.5 sang 17.0.** Khi thử kiểm tra cùng patch trên revision 17, Git báo bốn tệp sau. Số dòng là vị trí hunk mà Git báo, không phải kết luận lỗi biên dịch. Các phần còn lại vẫn cần review hành vi.
 

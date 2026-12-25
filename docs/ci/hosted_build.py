@@ -275,8 +275,12 @@ def main(mode):
         print(json.dumps(meta, indent=2))
         require(meta["xcode"].splitlines()[0] == "Xcode " + xcode and meta["sdk"] == sdk,
                 "Recheck the selected GitHub image, Xcode and SDK")
+        # Check the selected VM and SDK before spending time on the WebKit clone.
+        meta["phase"] = "sdk-smoke"
+        smoke(root, report, minimum)
+        meta["sdk_smoke"] = "SYSTEM_SDK_LINKED"
+        print(f"SDK smoke passed on {image} for arm64 iOS {minimum}", flush=True)
         if mode == "hosted-smoke":
-            smoke(root, report, minimum)
             meta.update(status="SYSTEM_SDK_LINKED", phase="done")
             return
         jsc_only = mode == "jsc17"
@@ -302,6 +306,7 @@ def main(mode):
         (report / "manifest.json").write_text(json.dumps(meta, indent=2))
         with open(env["GITHUB_STEP_SUMMARY"], "a") as summary:
             print(f"**{mode}** — {meta['status']} · {image} · {meta['elapsed_s']} s", file=summary)
+            print(f"\nLast phase: {meta['phase']} · SDK check: {meta.get('sdk_smoke', 'not passed')}", file=summary)
             print("\nDevice execution and engine provenance on iOS remain unverified.", file=summary)
         print(meta["status"])
 

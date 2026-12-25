@@ -34,7 +34,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: webkit-ios-${{ startsWith(inputs.mode, 'source') && inputs.mode || inputs.mode == 'hosted-smoke' && inputs.macos || 'lab' }}
+  group: webkit-ios-${{ startsWith(inputs.mode, 'source') && inputs.mode || inputs.mode == 'hosted-smoke' && inputs.macos || 'engine' }}
   cancel-in-progress: false
 defaults:
   run:

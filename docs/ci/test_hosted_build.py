@@ -1,6 +1,10 @@
 """Offline product checks. These fixtures are not iOS binaries or device tests."""
+from contextlib import redirect_stdout
 import hashlib
+import io
 import json
+import os
+import sys
 from pathlib import Path
 import plistlib
 import tarfile
@@ -9,6 +13,24 @@ import unittest
 from unittest.mock import patch
 
 import hosted_build as ci
+
+
+class PreflightTests(unittest.TestCase):
+    def test_failed_link_prevents_source_checkout(self):
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as d:
+            settings = {"RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_TEMP": d,
+                        "GITHUB_STEP_SUMMARY": str(Path(d) / "summary"), "IMAGE": "macos-15"}
+            with patch.dict(os.environ, settings), patch.object(sys, "platform", "darwin"), \
+                 patch.object(ci, "output", side_effect=["arm64", "15.7", "Xcode 16.4", "18.5", "mock"]), \
+                 patch.object(ci, "smoke", side_effect=RuntimeError("link failed")), \
+                 patch.object(ci, "checkout") as checkout:
+                with redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "link failed"):
+                    ci.main("jsc17")
+                checkout.assert_not_called()
+            meta = json.loads((Path(d) / "wk-ci/report/manifest.json").read_text())
+            self.assertEqual(meta["phase"], "sdk-smoke")
+            self.assertEqual(meta["status"], "FAILED")
+            self.assertNotIn("sdk_smoke", meta)
 
 
 class ProductTests(unittest.TestCase):
