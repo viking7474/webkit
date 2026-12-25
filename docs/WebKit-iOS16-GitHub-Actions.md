@@ -14,13 +14,13 @@ Kế hoạch triển khai cho [đề bài R&D](../webkit.md) · 24/12/2026 · P0
 
 | Hạng mục | Kết quả và ý nghĩa |
 | --- | --- |
-| Repository hiện tại | Nhánh `main`, chưa có remote. Lúc khảo sát, Git chỉ theo dõi `.gitattributes`. Cần đưa `webkit.md` vào cùng bộ tài liệu khi xuất bản nếu muốn các liên kết hoạt động. |
+| Repository hiện tại | [viking7474/webkit](https://github.com/viking7474/webkit), nhánh `main`. Chỉ đưa mã điều phối và tài liệu vào Git. Job macOS lấy WebKit từ upstream theo commit đã khóa. |
 | Máy đích | Tạm lập kế hoạch cho iPhone X, iOS 16.5, slice `arm64` theo thông tin đã trao đổi. Cần xác nhận đây là máy thử, model identifier và build OS thực trước G0. Nếu dùng 16.5.1, lập kết quả riêng dù cùng hàng nguồn trong Playground. |
 | WebKit 16.5 | [`releases/Apple/Safari-16.5-iOS-16.5`](https://github.com/WebKit/WebKit/tree/8db330e78c6665074e89979548d0ccf8a3f1cb24) → `8db330e78c6665074e89979548d0ccf8a3f1cb24`. Phiên bản trong `Configurations/Version.xcconfig` là `615.2.9.10.3`. |
 | WebKit 17.0 | [`releases/Apple/Safari-17-iOS-17.0`](https://github.com/WebKit/WebKit/tree/ebecfd8330eb8a467e4a0e037d4d5cc7a3a9a8ef) → `ebecfd8330eb8a467e4a0e037d4d5cc7a3a9a8ef`. Phiên bản nguồn `616.1.27.10.13`. Tên tag dùng `Safari-17`. |
 | Playground | [`b447a3a64d7a08167bbc858d7ede7c7568c4ae02`](https://github.com/Lessica/WebKitPlayground/tree/b447a3a64d7a08167bbc858d7ede7c7568c4ae02) dùng patch có tên `webkit_iOS_16.4.1-worktree-20260411-143740.patch` cho cả 16.5 và 16.5.1. Đã tính SHA-256 cho patch và hai tệp phụ trợ. |
 | Kiểm tra patch | Đã tải đúng 17 tệp có trong phần diff tại mỗi commit vào thư mục tạm, chạy `git apply --check --verbose` và không sửa nguồn. Bản 16.5 qua 17/17 tệp. Bản 17.0 báo xung đột tại 4 tệp ở mục 5. Kết quả chỉ xác nhận ngữ cảnh văn bản. |
-| CI và thiết bị | Chưa có lần chạy GitHub Actions, bản build Xcode, kiểm tra helper hay kết quả iPhone. G0–G5 đều còn mở. |
+| CI và thiết bị | [Lượt xác minh nguồn đầu tiên](https://github.com/viking7474/webkit/actions/runs/51733227015) đã đạt. Chỉ xác nhận kết quả biên dịch khi có manifest của lượt macOS. G0–G5 cần thêm bằng chứng trên thiết bị. |
 
 Phiên bản nguồn không xác định chuỗi UA hay binary trên máy. [Tệp khóa](ci/sources.lock.json) lưu riêng mã đối tượng tag và commit sau khi giải tham chiếu. Chỉ dùng commit làm đầu vào build. Bất kỳ thay đổi tag, phiên bản hoặc hash nào cũng phải được xem xét trước khi cập nhật khóa.
 
@@ -41,9 +41,9 @@ Phiên bản nguồn không xác định chuỗi UA hay binary trên máy. [Tệ
 
 ## 3. Cách chạy từ Windows hoặc GitHub
 
-1. Khi có repository GitHub đích, đưa `.github/workflows/webkit-build.yml` cùng `docs/ci/hosted_build.py`, `docs/ci/verify_sources.py` và `docs/ci/sources.lock.json` lên nhánh mặc định. Giữ `webkit.md` và kế hoạch này trong cùng repo để đọc tài liệu. Không cần sao chép hay đổi tên mẫu. Workflow đã ở đúng vị trí.
+1. Workflow đã có trên `main`. Mỗi lần chạy đều kiểm tra [các tình huống đóng gói](ci/test_hosted_build.py) trên Ubuntu bằng dữ liệu mô phỏng trước khi truy cập nguồn. Có thể chạy `py -3 -B docs/ci/test_hosted_build.py -v` trên Windows. Kiểm tra `sources` có hàng đợi riêng để không chiếm chỗ của job macOS.
 2. Mở **Actions → WebKit iOS • GitHub-hosted → Run workflow**. [GitHub yêu cầu workflow có trên nhánh mặc định](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow). Chọn `mode` theo bảng bên dưới và giữ `macos-15-intel` cho lần đầu. Tùy chọn `binaries` bật mặc định để tải sản phẩm về. Có thể bỏ chọn nếu chỉ cần báo cáo.
-3. Chờ mỗi lần chạy kết thúc, mở **Summary → Artifacts** và kiểm tra mục 6. Cùng một nhóm concurrency chỉ chạy một lượt tại một thời điểm. Không bấm liên tiếp nhiều lượt đang chờ.
+3. Chờ mỗi lần chạy kết thúc, mở **Summary → Artifacts** và kiểm tra mục 6. Cùng một nhóm concurrency chỉ chạy một lượt tại một thời điểm. Các lượt yêu cầu macOS dùng chung một hàng đợi. Chờ lượt trước kết thúc để tránh thay thế một yêu cầu đang chờ.
 4. Nếu đã đăng nhập GitHub CLI và repository dùng nhánh `main`, lệnh tương đương cho lượt hạ đích là `gh workflow run webkit-build.yml --ref main -f mode=probe17 -f macos=macos-15-intel -f binaries=true`. Chỉ cần dùng giao diện web hoặc CLI.
 
 | Thứ tự | `mode` | Nguồn và đích | Điều cần xác nhận |
@@ -125,7 +125,7 @@ Trên Windows, tải artifact qua GitHub, giải nén lớp ZIP và chạy `Get-
 - `FRAMEWORKS_AND_XPC_BUILT` yêu cầu có JavaScriptCore, WebCore, WebKit và ít nhất WebContent, Networking. Kiểm tra riêng GPU theo cấu hình. Trạng thái này chưa xác nhận ABI lúc chạy hoặc nguồn gốc tiến trình trên iPhone.
 - `FAILED` ghi bước và thông báo nếu script đã kịp tạo manifest. Nếu runner bị hủy cứng, đọc log trên GitHub. Artifact có thể thiếu. Lỗi tải artifact cần xem ở bước upload.
 
-Đã chạy kiểm tra tag và patch, phân tích scheme thật của cả hai commit, kiểm tra workflow bằng actionlint 1.7.12 và thử quy trình sparse checkout trên Git tạm. Các ca thử đóng gói, kiểm tra minOS và phát hiện thiếu XPC dùng tệp mô phỏng trên Windows. Chưa có kết quả Xcode hoặc lần chạy GitHub để chứng minh dung lượng đủ.
+Đã chạy kiểm tra tag và patch, phân tích scheme thật của cả hai commit, kiểm tra workflow bằng actionlint 1.7.12 và thử quy trình sparse checkout trên Git tạm. Các ca thử đóng gói, kiểm tra minOS và phát hiện thiếu XPC dùng tệp mô phỏng trên Windows. Đọc `resources.csv` và `manifest.json` của từng lần build để đánh giá dung lượng thực tế.
 
 **Điểm dừng quan trọng.** WebKit [ghi rõ giới hạn cài đặt bản device build](https://webkit.org/building-webkit/). Việc ứng dụng thử link thành công với SDK hay tạo được WKWebView chưa chứng minh đã chọn engine mới. Trong [kiến trúc đa tiến trình](https://docs.webkit.org/Deep%20Dive/Architecture/WebKit2.html), phải xác minh cả host, WebContent, Networking và GPU khi dùng. Nếu môi trường hiện có không cung cấp cách thử trong phạm vi ứng dụng, bảo toàn cơ chế bảo vệ và xác minh từng tiến trình, ghi `G1 BLOCKED`. Vẫn có thể hoàn thành P2 và thử simulator riêng, không thay đổi dyld, shared cache hoặc Safari hệ thống trong CI.
 

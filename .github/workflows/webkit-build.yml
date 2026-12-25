@@ -1,4 +1,5 @@
 name: WebKit iOS • GitHub-hosted
+run-name: "${{ inputs.mode }} · ${{ inputs.mode == 'sources' && 'ubuntu-24.04' || inputs.macos }} · ${{ github.ref_name }}"
 on:
   workflow_dispatch:
     inputs:
@@ -31,7 +32,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: webkit-ios-lab
+  group: webkit-ios-${{ inputs.mode == 'sources' && 'sources' || 'lab' }}
   cancel-in-progress: false
 defaults:
   run:
@@ -47,6 +48,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - name: Test product validation and packaging with offline fixtures
+        run: python3 -B docs/ci/test_hosted_build.py -v
       - name: Verify release tags, patch context, schemes and runner choice
         id: check
         env:
