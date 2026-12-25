@@ -102,6 +102,8 @@ def xcode_command(root, minimum, jobs):
         "-derivedDataPath", str(root / "derived"), "-jobs", str(jobs),
         "-UseSanitizedBuildSystemEnvironment=YES", "-showBuildTimingSummary", "-quiet",
         "SYMROOT=" + str(products), "OBJROOT=" + str(root / "intermediates"),
+        # The unified source generators may run before WTF has installed its private headers.
+        "BUILD_SCRIPTS_DIR=" + str(root / "WebKit/Source/WTF/Scripts"),
         "ARCHS=arm64", "ONLY_ACTIVE_ARCH=NO", "IPHONEOS_DEPLOYMENT_TARGET=" + minimum,
         "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "CODE_SIGN_IDENTITY=",
         "COMPILER_INDEX_STORE_ENABLE=NO", "GCC_GENERATE_DEBUGGING_SYMBOLS=NO",
@@ -119,7 +121,7 @@ def compile_webkit(cmd, root, report, start):
         for raw in stream:
             line = raw.rstrip()[:2000]
             tail.append(line)
-            if len(errors) < 60 and re.search(r"error:|undefined symbols|failed to|fatal:", line, re.I):
+            if len(errors) < 60 and re.search(r"error:|undefined symbols|failed to|fatal:|no such file|LoadError|command .+ failed|error [0-9]+$|Traceback", line, re.I):
                 errors.append(line)
                 if len(errors) < 6:
                     print("xcodebuild |", line, flush=True)
@@ -291,6 +293,9 @@ def main(mode):
         print("Sparse checkout", pin["tag"], pin["commit"])
         checkout(src, pin)
         meta["after_checkout_mib"] = shutil.disk_usage(root).free // MIB
+        generator = src / "Source/WTF/Scripts/generate-unified-source-bundles.rb"
+        require(generator.is_file(), "WTF unified source generator missing from checkout")
+        meta["generator_sha256"] = digest(generator)
         scheme, selected = make_scheme((src / ORIGINAL).read_bytes(), jsc_only)
         (src / SCHEMES / (SCHEME + ".xcscheme")).write_bytes(scheme)
         meta.update(targets=selected, phase="xcodebuild")

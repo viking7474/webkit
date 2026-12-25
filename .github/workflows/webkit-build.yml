@@ -19,7 +19,7 @@ on:
       macos:
         description: GitHub macOS image (large requires a paid organization runner)
         type: choice
-        default: macos-15-intel
+        default: macos-26-intel
         required: true
         options:
           - macos-15-intel

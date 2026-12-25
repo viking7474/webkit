@@ -16,6 +16,11 @@ import hosted_build as ci
 
 
 class PreflightTests(unittest.TestCase):
+    def test_unified_source_generator_uses_pinned_checkout(self):
+        root = Path("temporary directory")
+        args = ci.xcode_command(root, "16.5", 2)
+        self.assertIn("BUILD_SCRIPTS_DIR=" + str(root / "WebKit/Source/WTF/Scripts"), args)
+
     def test_failed_link_prevents_source_checkout(self):
         with tempfile.TemporaryDirectory(dir=Path.cwd()) as d:
             settings = {"RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_TEMP": d,

@@ -6,7 +6,7 @@ Kế hoạch triển khai cho [đề bài R&D](../webkit.md) · 24/12/2026 · P0
 
 **Toàn bộ job chạy trên máy GitHub cấp.** Có thể điều khiển từ Windows hoặc trình duyệt. Ubuntu xác minh mã nguồn, runner macOS chạy Xcode và trả về báo cáo cùng gói chưa ký khi build thành công. Không cần mua, thuê, đăng ký máy Mac hay cung cấp Apple ID cho CI.
 
-**Điểm thay đổi so với kế hoạch ban đầu** là dùng Xcode 16.4 và iOS SDK 18.5 để thử biên dịch cả hai revision. Chọn đích triển khai iOS 16.5 riêng. Đây là thí nghiệm tương thích với toolchain mới. Cặp Xcode 14.3.1 và SDK 16.4 của [Playground](https://github.com/Lessica/WebKitPlayground#compatibility) chỉ còn là mốc lịch sử. Chưa có bằng chứng WebKit 17 build hoặc chạy được trên máy đích.
+**Cấu hình mặc định đã qua kiểm tra SDK** dùng `macos-26-intel`, Xcode 26.6 và SDK 26.5. Giữ cặp Xcode 16.4 và SDK 18.5 trên macOS 15 làm phương án đối chiếu. Chọn đích triển khai iOS 16.5 riêng. Đây là thí nghiệm tương thích với toolchain mới. Cặp Xcode 14.3.1 và SDK 16.4 của [Playground](https://github.com/Lessica/WebKitPlayground#compatibility) chỉ còn là mốc lịch sử. Chưa có bằng chứng WebKit 17 build hoặc chạy được trên máy đích.
 
 **Bắt đầu** với [workflow chạy thủ công](../.github/workflows/webkit-build.yml). Chạy `sources`, sau đó `hosted-smoke` và `jsc17`. Chỉ chạy full build sau khi xem kết quả từng bước. Xem mục 3 để chọn cấu hình và mục 6 để đọc artifact.
 
@@ -20,7 +20,8 @@ Kế hoạch triển khai cho [đề bài R&D](../webkit.md) · 24/12/2026 · P0
 | WebKit 17.0 | [`releases/Apple/Safari-17-iOS-17.0`](https://github.com/WebKit/WebKit/tree/ebecfd8330eb8a467e4a0e037d4d5cc7a3a9a8ef) → `ebecfd8330eb8a467e4a0e037d4d5cc7a3a9a8ef`. Phiên bản nguồn `616.1.27.10.13`. Tên tag dùng `Safari-17`. |
 | Playground | [`b447a3a64d7a08167bbc858d7ede7c7568c4ae02`](https://github.com/Lessica/WebKitPlayground/tree/b447a3a64d7a08167bbc858d7ede7c7568c4ae02) dùng patch có tên `webkit_iOS_16.4.1-worktree-20260411-143740.patch` cho cả 16.5 và 16.5.1. Đã tính SHA-256 cho patch và hai tệp phụ trợ. |
 | Kiểm tra patch | Đã tải đúng 17 tệp có trong phần diff tại mỗi commit vào thư mục tạm, chạy `git apply --check --verbose` và không sửa nguồn. Bản 16.5 qua 17/17 tệp. Bản 17.0 báo xung đột tại 4 tệp ở mục 5. Kết quả chỉ xác nhận ngữ cảnh văn bản. |
-| CI và thiết bị | [Lượt xác minh nguồn đầu tiên](https://github.com/viking7474/webkit/actions/runs/51733227015) đã đạt. Chỉ xác nhận kết quả biên dịch khi có manifest của lượt macOS. G0–G5 cần thêm bằng chứng trên thiết bị. |
+| CI và thiết bị | [Xác minh nguồn](https://github.com/viking7474/webkit/actions/runs/51733227015) và [kiểm thử trang WKProbe trên Chrome/Linux](https://github.com/viking7474/webkit/actions/runs/51745539055) đã đạt. G0–G5 cần thêm bằng chứng trên thiết bị. |
+| SDK iOS | [Smoke trên macOS 26 Intel](https://github.com/viking7474/webkit/actions/runs/51746117531) đạt với Xcode 26.6 (17F113), SDK 26.5 (23F81a). Đọc được `LC_BUILD_VERSION` của tệp thực thi với platform IOS, arm64 và minOS 16.5. Runner còn 135.313 MiB trước khi thử. Phép thử chỉ link WebKit hệ thống. |
 
 Phiên bản nguồn không xác định chuỗi UA hay binary trên máy. [Tệp khóa](ci/sources.lock.json) lưu riêng mã đối tượng tag và commit sau khi giải tham chiếu. Chỉ dùng commit làm đầu vào build. Bất kỳ thay đổi tag, phiên bản hoặc hash nào cũng phải được xem xét trước khi cập nhật khóa.
 
@@ -31,10 +32,10 @@ Phiên bản nguồn không xác định chuỗi UA hay binary trên máy. [Tệ
 | Nhãn GitHub | CPU và RAM công bố | Số tác vụ Xcode | Khi chọn |
 | --- | --- | --- | --- |
 | `ubuntu-24.04` | Linux x64 | — | Tự chạy bước xác minh cho mọi chế độ. Chọn `sources` để dừng ở đây. |
-| `macos-15-intel` | 4 CPU Intel, 14 GB | 4 | Mặc định. RAM gấp đôi máy ARM tiêu chuẩn. Xcode biên dịch chéo cho iPhone `arm64`. |
+| `macos-15-intel` | 4 CPU Intel, 14 GB | 4 | RAM gấp đôi máy ARM tiêu chuẩn. Xcode biên dịch chéo cho iPhone `arm64`. |
 | `macos-15` | 3 lõi M1, 7 GB | 2 | Thử nếu tool phụ thuộc kiến trúc máy build hoặc muốn kiểm chứng trên ARM. Theo dõi áp lực RAM. |
 | `macos-26` | ARM tiêu chuẩn, 7 GB | 2 | [Image riêng](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) dùng Xcode 26.6 và SDK 26.5. Dùng để thử khả năng tương thích khi macOS 15 phải xếp hàng lâu. |
-| `macos-26-intel` | 4 CPU Intel, 14 GB | 4 | [Bản Intel](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md) với cùng Xcode 26.6 và SDK 26.5. Có thể dùng khi hàng đợi ARM thiếu máy. |
+| `macos-26-intel` | 4 CPU Intel, 14 GB | 4 | Mặc định. [Bản Intel](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md) với cùng Xcode 26.6 và SDK 26.5. Có thể dùng khi hàng đợi ARM thiếu máy. |
 | `macos-15-large` | 12 CPU Intel, 30 GB | 8 | Tùy chọn tính phí cho tổ chức đủ điều kiện. Chỉ cân nhắc nếu thiếu CPU, RAM hoặc vượt thời gian. |
 
 [Máy tiêu chuẩn](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) và [máy lớn](https://docs.github.com/en/actions/reference/runners/larger-runners) ở trên đều ghi SSD 14 GB. Đo dung lượng thực tại mỗi job. Chuyển sang `large` không đảm bảo tăng dung lượng. [Giới hạn GitHub](https://docs.github.com/en/actions/reference/limits) là 6 giờ mỗi job. Workflow dành 12 phút cho verify, 15 phút cho smoke hoặc tối đa 355 phút cho một job build. Bộ theo dõi dừng biên dịch ở phút 315 tính từ lúc bắt đầu script hoặc khi còn dưới 1.536 MiB, để dành thời gian và đĩa ghi báo cáo.
@@ -44,9 +45,9 @@ Phiên bản nguồn không xác định chuỗi UA hay binary trên máy. [Tệ
 ## 3. Cách chạy từ Windows hoặc GitHub
 
 1. Workflow đã có trên `main`. Mỗi lần chạy đều kiểm tra [các tình huống đóng gói](ci/test_hosted_build.py) trên Ubuntu bằng dữ liệu mô phỏng trước khi truy cập nguồn. Có thể chạy `py -3 -B docs/ci/test_hosted_build.py -v` trên Windows. Kiểm tra `sources` có hàng đợi riêng để không chiếm chỗ của job macOS.
-2. Mở **Actions → WebKit iOS • GitHub-hosted → Run workflow**. [GitHub yêu cầu workflow có trên nhánh mặc định](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow). Chọn `mode` theo bảng bên dưới và giữ `macos-15-intel` cho lần đầu. Tùy chọn `binaries` bật mặc định để tải sản phẩm về. Có thể bỏ chọn nếu chỉ cần báo cáo.
+2. Mở **Actions → WebKit iOS • GitHub-hosted → Run workflow**. [GitHub yêu cầu workflow có trên nhánh mặc định](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow). Chọn `mode` theo bảng bên dưới và giữ `macos-26-intel` cho lần đầu. Tùy chọn `binaries` bật mặc định để tải sản phẩm về. Có thể bỏ chọn nếu chỉ cần báo cáo.
 3. Chờ mỗi lần chạy kết thúc, mở **Summary → Artifacts** và kiểm tra mục 6. Cùng một nhóm concurrency chỉ chạy một lượt tại một thời điểm. Mỗi image có hàng đợi thử SDK riêng. Các lượt build engine dùng chung một hàng đợi. Chờ lượt trước kết thúc để tránh thay thế một yêu cầu đang chờ.
-4. Nếu đã đăng nhập GitHub CLI và repository dùng nhánh `main`, lệnh tương đương cho lượt hạ đích là `gh workflow run webkit-build.yml --ref main -f mode=probe17 -f macos=macos-15-intel -f binaries=true`. Chỉ cần dùng giao diện web hoặc CLI.
+4. Nếu đã đăng nhập GitHub CLI và repository dùng nhánh `main`, lệnh tương đương cho lượt hạ đích là `gh workflow run webkit-build.yml --ref main -f mode=probe17 -f macos=macos-26-intel -f binaries=true`. Chỉ cần dùng giao diện web hoặc CLI.
 
 | Thứ tự | `mode` | Nguồn và đích | Điều cần xác nhận |
 | --- | --- | --- | --- |
