@@ -1,0 +1,110 @@
+name: WebKit iOS • GitHub-hosted
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Source check, SDK smoke test or unsigned engine build
+        required: true
+        type: choice
+        default: sources
+        options:
+          - sources
+          - hosted-smoke
+          - jsc17
+          - upstream16
+          - upstream17
+          - probe17
+      macos:
+        description: GitHub macOS image (large requires a paid organization runner)
+        type: choice
+        default: macos-15-intel
+        required: true
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-15-large
+      binaries:
+        description: Upload unsigned build products for one day
+        required: false
+        default: true
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: webkit-ios-lab
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      image: ${{ steps.check.outputs.image }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Verify release tags, patch context, schemes and runner choice
+        id: check
+        env:
+          MODE: ${{ inputs.mode }}
+          IMAGE: ${{ inputs.macos }}
+        run: |
+          set -euo pipefail
+          case "$IMAGE" in
+            macos-15-intel|macos-15|macos-15-large) echo "image=$IMAGE" >> "$GITHUB_OUTPUT" ;;
+            *) exit 2 ;;
+          esac
+          case "$MODE" in
+            sources|hosted-smoke|jsc17|upstream16|upstream17|probe17) ;;
+            *) exit 2 ;;
+          esac
+          python3 -B docs/ci/verify_sources.py > "$RUNNER_TEMP/verified.json"
+          cat "$RUNNER_TEMP/verified.json"
+          python3 -B docs/ci/hosted_build.py check > "$RUNNER_TEMP/schemes.json"
+          cat "$RUNNER_TEMP/schemes.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sources-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/verified.json
+            ${{ runner.temp }}/schemes.json
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    needs: verify
+    if: inputs.mode != 'sources'
+    runs-on: ${{ needs.verify.outputs.image }}
+    timeout-minutes: ${{ inputs.mode == 'hosted-smoke' && 15 || 355 }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      MODE: ${{ inputs.mode }}
+      IMAGE: ${{ needs.verify.outputs.image }}
+      BINARIES: ${{ inputs.binaries }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Compile for iOS arm64 and verify the requested products
+        run: python3 -Bu docs/ci/hosted_build.py "$MODE"
+      - name: Save evidence even when the build fails
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-${{ inputs.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wk-ci/report/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Save unsigned products
+        if: success() && inputs.binaries && inputs.mode != 'hosted-smoke'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-${{ inputs.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wk-ci/package/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error

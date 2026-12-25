@@ -1,0 +1,24 @@
+{
+  "webkit": {
+    "baseline": {
+      "tag": "releases/Apple/Safari-16.5-iOS-16.5",
+      "tag_object": "1dfaca2ff9267218fc188221b56ece51724de13f",
+      "commit": "8db330e78c6665074e89979548d0ccf8a3f1cb24",
+      "version": "615.2.9.10.3"
+    },
+    "target": {
+      "tag": "releases/Apple/Safari-17-iOS-17.0",
+      "tag_object": "322b7eb3675721672958f7fa4b0afcfbccf28b74",
+      "commit": "ebecfd8330eb8a467e4a0e037d4d5cc7a3a9a8ef",
+      "version": "616.1.27.10.13"
+    }
+  },
+  "playground": {
+    "commit": "b447a3a64d7a08167bbc858d7ede7c7568c4ae02",
+    "sha256": {
+      "patches/webkit_iOS_16.4.1-worktree-20260411-143740.patch": "3eb52030849eeeefb8fd04490463bfb88abb40fa97e13a931225a2109235dcfa",
+      "scripts/abi-shims/src/JavaScriptCoreABIShim.cpp": "fad5c2d6da6762d477bf5740598be017d9c7e352583b27c0ab816521ae5c7504",
+      "scripts/abi-shims/src/WebKitAdditionsABIShimIOS.mm": "44f88df3d099b02d4af6fd882e5831f636c9610b1c9911001cee45b6b13490d0"
+    }
+  }
+}
