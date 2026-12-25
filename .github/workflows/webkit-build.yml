@@ -1,5 +1,5 @@
 name: WebKit iOS • GitHub-hosted
-run-name: "${{ inputs.mode }} · ${{ inputs.mode == 'sources' && 'ubuntu-24.04' || inputs.macos }} · ${{ github.ref_name }}"
+run-name: "${{ inputs.mode }} · ${{ startsWith(inputs.mode, 'source') && 'ubuntu-24.04' || inputs.macos }} · ${{ github.ref_name }}"
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +10,7 @@ on:
         default: sources
         options:
           - sources
+          - source-audit
           - hosted-smoke
           - jsc17
           - upstream16
@@ -33,7 +34,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: webkit-ios-${{ inputs.mode == 'sources' && 'sources' || inputs.mode == 'hosted-smoke' && inputs.macos || 'lab' }}
+  group: webkit-ios-${{ startsWith(inputs.mode, 'source') && inputs.mode || inputs.mode == 'hosted-smoke' && inputs.macos || 'lab' }}
   cancel-in-progress: false
 defaults:
   run:
@@ -42,7 +43,7 @@ defaults:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: ${{ inputs.mode == 'source-audit' && 45 || 12 }}
     outputs:
       image: ${{ steps.check.outputs.image }}
     steps:
@@ -63,25 +64,31 @@ jobs:
             *) exit 2 ;;
           esac
           case "$MODE" in
-            sources|hosted-smoke|jsc17|upstream16|upstream17|probe17) ;;
+            sources|source-audit|hosted-smoke|jsc17|upstream16|upstream17|probe17) ;;
             *) exit 2 ;;
           esac
           python3 -B docs/ci/verify_sources.py > "$RUNNER_TEMP/verified.json"
           cat "$RUNNER_TEMP/verified.json"
           python3 -B docs/ci/hosted_build.py check > "$RUNNER_TEMP/schemes.json"
           cat "$RUNNER_TEMP/schemes.json"
+      - name: Check real sparse trees and Xcode target references in both releases
+        if: inputs.mode == 'source-audit'
+        env:
+          LC_ALL: C
+        run: python3 -Bu docs/ci/audit_checkout.py "$RUNNER_TEMP/audit.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sources-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/verified.json
             ${{ runner.temp }}/schemes.json
+            ${{ runner.temp }}/audit.json
           if-no-files-found: error
           retention-days: 7
 
   build:
     needs: verify
-    if: inputs.mode != 'sources'
+    if: inputs.mode != 'sources' && inputs.mode != 'source-audit'
     runs-on: ${{ needs.verify.outputs.image }}
     timeout-minutes: ${{ inputs.mode == 'hosted-smoke' && 15 || 355 }}
     env:
