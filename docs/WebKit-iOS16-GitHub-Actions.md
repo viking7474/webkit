@@ -34,6 +34,7 @@ Phiên bản nguồn không xác định chuỗi UA hay binary trên máy. [Tệ
 | `macos-15-intel` | 4 CPU Intel, 14 GB | 4 | Mặc định. RAM gấp đôi máy ARM tiêu chuẩn. Xcode biên dịch chéo cho iPhone `arm64`. |
 | `macos-15` | 3 lõi M1, 7 GB | 2 | Thử nếu tool phụ thuộc kiến trúc máy build hoặc muốn kiểm chứng trên ARM. Theo dõi áp lực RAM. |
 | `macos-26` | ARM tiêu chuẩn, 7 GB | 2 | [Image riêng](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) dùng Xcode 26.6 và SDK 26.5. Dùng để thử khả năng tương thích khi macOS 15 phải xếp hàng lâu. |
+| `macos-26-intel` | 4 CPU Intel, 14 GB | 4 | [Bản Intel](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md) với cùng Xcode 26.6 và SDK 26.5. Có thể dùng khi hàng đợi ARM thiếu máy. |
 | `macos-15-large` | 12 CPU Intel, 30 GB | 8 | Tùy chọn tính phí cho tổ chức đủ điều kiện. Chỉ cân nhắc nếu thiếu CPU, RAM hoặc vượt thời gian. |
 
 [Máy tiêu chuẩn](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) và [máy lớn](https://docs.github.com/en/actions/reference/runners/larger-runners) ở trên đều ghi SSD 14 GB. Đo dung lượng thực tại mỗi job. Chuyển sang `large` không đảm bảo tăng dung lượng. [Giới hạn GitHub](https://docs.github.com/en/actions/reference/limits) là 6 giờ mỗi job. Workflow dành 12 phút cho verify, 15 phút cho smoke hoặc tối đa 355 phút cho một job build. Bộ theo dõi dừng biên dịch ở phút 315 tính từ lúc bắt đầu script hoặc khi còn dưới 1.536 MiB, để dành thời gian và đĩa ghi báo cáo.
@@ -75,6 +76,7 @@ Phiên bản nguồn không xác định chuỗi UA hay binary trên máy. [Tệ
 
 | Dấu hiệu | Xử lý trong GitHub Actions |
 | --- | --- |
+| GitHub báo không cấp được runner | Xem phần Annotations của job. Nếu runner ID là 0 và danh sách bước trống, ghi `NOT_RUN` cho compiler và thiết bị. Chỉ chạy lại khi có máy. Đổi image thì ghi lại Xcode, SDK và kiến trúc host. |
 | `DISK_BUDGET`, `No space left on device` | Đọc `resources.csv` và `after_checkout_mib`. Tắt upload binary nếu lỗi lúc đóng gói. Nếu hết đĩa trong compile, đo kích thước Source, products và intermediates ở lần chẩn đoán tiếp theo. Thử image còn lại để so sánh. Chỉ tách tiếp theo module nếu xác định được đủ header sinh tự động, thư viện và điều kiện link cần chuyển. |
 | `TIME_BUDGET` hoặc GitHub hủy job | Xem bước nào tốn thời gian. Nếu CPU là giới hạn, chạy lại cùng preset trên máy Large khi có ngân sách. Không đặt timeout vượt giới hạn GitHub. Chưa có cơ chế resume giữa hai VM. |
 | Hết RAM | Giảm `JOBS` trong script và chạy lại cùng SHA, hoặc tăng RAM bằng máy GitHub phù hợp. |

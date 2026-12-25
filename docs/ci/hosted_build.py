@@ -31,6 +31,7 @@ RUNNERS = {
     "macos-15": ("16.4", "18.5", 2),
     "macos-15-large": ("16.4", "18.5", 8),
     "macos-26": ("26.6", "26.5", 2),
+    "macos-26-intel": ("26.6", "26.5", 4),
 }
 SCHEMES = "WebKit.xcworkspace/xcshareddata/xcschemes"
 ORIGINAL = SCHEMES + "/Everything up to WebKit + Tools.xcscheme"

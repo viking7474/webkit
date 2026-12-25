@@ -25,6 +25,7 @@ on:
           - macos-15-intel
           - macos-15
           - macos-26
+          - macos-26-intel
           - macos-15-large
       binaries:
         description: Upload unsigned build products for one day
@@ -60,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$IMAGE" in
-            macos-15-intel|macos-15|macos-26|macos-15-large) echo "image=$IMAGE" >> "$GITHUB_OUTPUT" ;;
+            macos-15-intel|macos-15|macos-26|macos-26-intel|macos-15-large) echo "image=$IMAGE" >> "$GITHUB_OUTPUT" ;;
             *) exit 2 ;;
           esac
           case "$MODE" in
